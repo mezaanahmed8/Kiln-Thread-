@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kiln &amp; Thread – Handmade home goods</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#E9EEF1;--ink:#12232E;--mut:#5B6B75;--acc:#2F5BEA;--sand:#D9C7A3;--card:#fff;--line:#d3dce2}
+*{box-sizing:border-box;margin:0}
+body{font-family:'Bricolage Grotesque',system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.45;padding-bottom:40px}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px}
+input,textarea{font:inherit;width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;margin-bottom:10px;background:#fff}
+.demo{background:var(--ink);color:#fff;text-align:center;font-size:13px;padding:6px 10px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;position:sticky;top:0;background:var(--bg);z-index:5;border-bottom:1px solid var(--line)}
+.brand{font-weight:800;font-size:20px;letter-spacing:-.5px}
+.nav{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.nav button{background:#fff;padding:8px 12px;font-size:14px;border:1px solid var(--line)}
+.nav .cartb{background:var(--acc);color:#fff;border-color:var(--acc)}
+.hero{padding:28px 16px 8px;max-width:900px;margin:auto}
+.hero h1{font-size:34px;line-height:1.05;font-weight:800;letter-spacing:-1px;max-width:14em}
+.hero p{color:var(--mut);margin-top:8px;max-width:30em}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:16px;max-width:900px;margin:auto}
+.chips button{background:#fff;padding:8px 14px;border:1px solid var(--line);white-space:nowrap}
+.chips button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+main{max-width:900px;margin:auto;padding:0 16px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media(min-width:640px){.grid{grid-template-columns:repeat(3,1fr)}}
+.card{background:var(--card);border-radius:14px;overflow:hidden;border:1px solid var(--line);display:flex;flex-direction:column}
+.tile{height:120px;display:grid;place-items:center;font-size:52px}
+.cb{padding:12px;display:flex;flex-direction:column;gap:4px;flex:1}
+.cb h3{font-size:15px;font-weight:600}
+.price{font-weight:800}
+.stock{font-size:12px;color:var(--mut)}
+.stock.low{color:#B4410F}
+.add{margin-top:auto;background:var(--ink);color:#fff;padding:10px}
+.add:disabled{background:#b9c3ca}
+.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.panel h3{font-size:16px}
+.mut{color:var(--mut);font-size:14px}
+#sheet{position:fixed;inset:0;background:rgba(18,35,46,.5);display:none;align-items:flex-end;justify-content:center;z-index:20}
+#sheet.open{display:flex}
+#sheetBody{background:#fff;width:100%;max-width:520px;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px))}
+@media(min-width:640px){#sheet{align-items:center}#sheetBody{border-radius:18px}}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.qty{display:flex;align-items:center;gap:8px}
+.qty button{width:30px;height:30px;background:var(--bg)}
+.big{width:100%;background:var(--acc);color:#fff;padding:14px;font-weight:600;margin-top:8px}
+.link{background:none;color:var(--acc);text-decoration:underline;padding:8px 0}
+.x{float:right;background:var(--bg);width:32px;height:32px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(80px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;z-index:30;transition:transform .25s;max-width:90vw;font-size:14px}
+#toast.on{transform:translateX(-50%) translateY(0)}
+.tag{display:inline-block;background:var(--sand);padding:2px 8px;border-radius:99px;font-size:12px}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="demo">Demo store: no real payments, sample products only</div>
+<header>
+  <div class="brand">Kiln &amp; Thread</div>
+  <div class="nav">
+    <button id="ordersBtn" onclick="showView('orders')" style="display:none">My orders</button>
+    <button id="accBtn" onclick="openAuth()">Log in</button>
+    <button class="cartb" onclick="openCart()">Cart (<span id="cc">0</span>)</button>
+  </div>
+</header>
+
+<div id="shop">
+  <div class="hero">
+    <h1>Handmade for the home</h1>
+    <p>Small-batch ceramics, linen and candles. Pick something, log in, place a test order.</p>
+  </div>
+  <div class="chips" id="chips"></div>
+  <main><div class="grid" id="grid"><p class="mut">Loading products…</p></div></main>
+</div>
+
+<main id="ordersView" style="display:none;padding-top:16px">
+  <button class="link" onclick="showView('shop')">← Back to shop</button>
+  <div id="ordersList"></div>
+</main>
+
+<div id="sheet" onclick="if(event.target===this)closeSheet()"><div id="sheetBody"></div></div>
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
+<script>
+// 1) PASTE YOUR TWO SUPABASE VALUES HERE (anon key only, never service_role)
+const SUPABASE_URL = "https://fokhrmasldnemforkenp.supabase.co";
+const SUPABASE_KEY = "sb_publishable_9rVUR9Fx-klYjYTbsYnKkg_SgB1Uqhr";
+
+let sb = null;
+try {
+  if (SUPABASE_URL.startsWith('https://') && !SUPABASE_KEY.startsWith('PASTE')) sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+} catch (e) { sb = null; }
+const $ = s => document.querySelector(s);
+const TINT = {Ceramics:'#DCE6F7', Linen:'#EFE6D2', Candles:'#F5DCCF'};
+let products = [], cat = 'All', cart = {}, user = null, authMode = 'login';
+try { cart = JSON.parse(localStorage.getItem('kt_cart') || '{}'); } catch (e) {}
+
+const money = n => '₹' + Number(n).toLocaleString('en-IN');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function saveCart(){ try { localStorage.setItem('kt_cart', JSON.stringify(cart)); } catch (e) {} updateCount(); }
+function toast(m){ const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 3000); }
+function sheet(h){ $('#sheetBody').innerHTML = '<button class="x" onclick="closeSheet()" aria-label="Close">✕</button>' + h; $('#sheet').classList.add('open'); }
+function closeSheet(){ $('#sheet').classList.remove('open'); }
+function updateCount(){ $('#cc').textContent = Object.values(cart).reduce((a, b) => a + b, 0); }
+
+function showView(v){
+  $('#shop').style.display = v === 'shop' ? '' : 'none';
+  $('#ordersView').style.display = v === 'orders' ? '' : 'none';
+  if (v === 'orders') loadOrders();
+  window.scrollTo(0, 0);
+}
+
+async function loadProducts(){
+  const { data, error } = await sb.from('products').select('*').order('id');
+  if (error) { $('#grid').innerHTML = '<p class="mut">Could not load products: ' + esc(error.message) + '. Check your URL, key and SQL setup.</p>'; return; }
+  products = data;
+  // drop cart items that no longer exist
+  Object.keys(cart).forEach(id => { if (!products.find(p => p.id == id)) delete cart[id]; });
+  saveCart(); renderChips(); renderGrid();
+}
+
+function renderChips(){
+  const cats = ['All', ...new Set(products.map(p => p.category))];
+  $('#chips').innerHTML = cats.map(c => `<button class="${c === cat ? 'on' : ''}" onclick="setCat('${esc(c)}')">${esc(c)}</button>`).join('');
+}
+function setCat(c){ cat = c; renderChips(); renderGrid(); }
+
+function renderGrid(){
+  const list = products.filter(p => cat === 'All' || p.category === cat);
+  $('#grid').innerHTML = list.map(p => {
+    const inCart = cart[p.id] || 0, left = p.stock - inCart;
+    const st = p.stock <= 0 ? 'Sold out' : p.stock <= 3 ? 'Only ' + p.stock + ' left' : p.stock + ' in stock';
+    return `<div class="card"><div class="tile" style="background:${TINT[p.category] || '#E4E9EC'}">${esc(p.emoji || '📦')}</div>
+      <div class="cb"><h3>${esc(p.name)}</h3><div class="price">${money(p.price)}</div>
+      <div class="stock ${p.stock <= 3 ? 'low' : ''}">${st}</div>
+      <button class="add" ${left <= 0 ? 'disabled' : ''} onclick="addCart(${p.id})">${p.stock <= 0 ? 'Sold out' : left <= 0 ? 'Max in cart' : 'Add to cart'}</button></div></div>`;
+  }).join('') || '<p class="mut">Nothing here yet.</p>';
+}
+
+function addCart(id){
+  const p = products.find(x => x.id === id);
+  if ((cart[id] || 0) >= p.stock) return toast('No more stock for ' + p.name);
+  cart[id] = (cart[id] || 0) + 1; saveCart(); renderGrid(); toast('Added: ' + p.name);
+}
+function chg(id, d){
+  const p = products.find(x => x.id == id), n = (cart[id] || 0) + d;
+  if (n > p.stock) return toast('Only ' + p.stock + ' in stock');
+  if (n <= 0) delete cart[id]; else cart[id] = n;
+  saveCart(); renderGrid(); openCart();
+}
+function cartTotal(){ return Object.entries(cart).reduce((t, [id, q]) => t + products.find(p => p.id == id).price * q, 0); }
+
+function openCart(){
+  const ids = Object.keys(cart);
+  if (!ids.length) return sheet('<h3>Your cart</h3><p class="mut" style="margin-top:8px">It\'s empty. Add something from the shop.</p>');
+  sheet('<h3>Your cart</h3>' + ids.map(id => {
+    const p = products.find(x => x.id == id);
+    return `<div class="row"><div>${esc(p.emoji || '')} ${esc(p.name)}<div class="mut">${money(p.price)}</div></div>
+      <div class="qty"><button onclick="chg(${id},-1)">−</button>${cart[id]}<button onclick="chg(${id},1)">+</button></div></div>`;
+  }).join('') + `<div class="row"><b>Total</b><b>${money(cartTotal())}</b></div>
+    <button class="big" onclick="startCheckout()">Checkout</button>`);
+}
+
+function startCheckout(){
+  if (!user) { openAuth('Log in to place your order'); return; }
+  sheet(`<h3>Delivery details</h3><p class="mut" style="margin:6px 0 12px">Test order. Pay on delivery is simulated.</p>
+    <input id="cn" placeholder="Full name" autocomplete="name">
+    <input id="cp" placeholder="Phone" inputmode="tel" autocomplete="tel">
+    <textarea id="ca" rows="3" placeholder="Address"></textarea>
+    <div class="row"><b>Total</b><b>${money(cartTotal())}</b></div>
+    <button class="big" id="po" onclick="placeOrder()">Place test order</button>`);
+}
+
+async function placeOrder(){
+  const n = $('#cn').value.trim(), p = $('#cp').value.trim(), a = $('#ca').value.trim();
+  if (!n || !p || !a) return toast('Fill in name, phone and address');
+  const btn = $('#po'); btn.disabled = true; btn.textContent = 'Placing…';
+  const items = Object.entries(cart).map(([id, qty]) => ({ id: +id, qty }));
+  const { data, error } = await sb.rpc('place_order', { p_name: n, p_phone: p, p_address: a, p_items: items });
+  if (error) { toast(error.message); btn.disabled = false; btn.textContent = 'Place test order'; return; }
+  cart = {}; saveCart(); await loadProducts(); closeSheet();
+  toast('Order #' + data + ' placed'); showView('orders');
+}
+
+async function loadOrders(){
+  const box = $('#ordersList'); box.innerHTML = '<p class="mut">Loading…</p>';
+  const { data, error } = await sb.from('orders').select('*, order_items(*)').order('created_at', { ascending: false });
+  if (error) { box.innerHTML = '<p class="mut">' + esc(error.message) + '</p>'; return; }
+  box.innerHTML = data.length ? data.map(o => `<div class="panel"><h3>Order #${o.id} <span class="tag">${esc(o.status)}</span></h3>
+    <p class="mut">${new Date(o.created_at).toLocaleString('en-IN')}</p>
+    ${o.order_items.map(i => `<div class="row"><span>${esc(i.name)} × ${i.qty}</span><span>${money(i.price * i.qty)}</span></div>`).join('')}
+    <div class="row"><b>Total</b><b>${money(o.total)}</b></div></div>`).join('') : '<p class="mut">No orders yet. Place one from the shop.</p>';
+}
+
+/* ---------- auth ---------- */
+function openAuth(msg){
+  if (user) return sheet(`<h3>Account</h3><p class="mut" style="margin:6px 0 12px">${esc(user.email)}</p><button class="big" onclick="logout()">Log out</button>`);
+  const login = authMode === 'login';
+  sheet(`<h3>${login ? 'Log in' : 'Create account'}</h3>${msg ? '<p class="mut" style="margin:6px 0">' + esc(msg) + '</p>' : ''}
+    <div style="height:10px"></div>
+    <input id="ae" type="email" placeholder="Email" autocomplete="email">
+    <input id="ap" type="password" placeholder="Password (min 6 characters)" autocomplete="${login ? 'current-password' : 'new-password'}">
+    <button class="big" id="ab" onclick="doAuth()">${login ? 'Log in' : 'Sign up'}</button>
+    <button class="link" onclick="authMode='${login ? 'signup' : 'login'}';openAuth()">${login ? 'New here? Create an account' : 'Already have an account? Log in'}</button>`);
+}
+async function doAuth(){
+  const email = $('#ae').value.trim(), password = $('#ap').value;
+  if (!email || password.length < 6) return toast('Enter an email and a password of 6+ characters');
+  const btn = $('#ab'); btn.disabled = true;
+  const res = authMode === 'login' ? await sb.auth.signInWithPassword({ email, password }) : await sb.auth.signUp({ email, password });
+  btn.disabled = false;
+  if (res.error) return toast(res.error.message);
+  if (!res.data.session) return toast('Check your email to confirm your account');
+  closeSheet(); toast('Welcome ' + email);
+}
+async function logout(){ await sb.auth.signOut(); closeSheet(); showView('shop'); toast('Logged out'); }
+
+function setUser(u){
+  user = u;
+  $('#accBtn').textContent = u ? 'Account' : 'Log in';
+  $('#ordersBtn').style.display = u ? '' : 'none';
+}
+updateCount();
+if (!sb) {
+  $('#grid').innerHTML = '<div class="panel"><h3>Setup needed</h3><p class="mut" style="margin-top:6px">Add your Supabase URL and anon key at the top of the script in index.html, then open this page from your github.io link.</p></div>';
+} else {
+  sb.auth.onAuthStateChange((_e, session) => setUser(session ? session.user : null));
+  sb.auth.getSession().then(({ data }) => setUser(data.session ? data.session.user : null));
+  loadProducts();
+}
+</script>
+</body>
+</html>
